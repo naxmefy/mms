@@ -26,3 +26,17 @@ bb: book-build
 book-serve: book-check
 	mdbook serve --open book
 bs: book-serve
+
+.PHONY: changelog release-draft
+changelog:
+	[[ $$(git rev-parse --is-shallow-repository) == false ]] || \
+		{ echo "Fetch the full Git history and tags first." >&2; exit 1; }
+	git-cliff --output CHANGELOG.md
+
+release-draft: changelog
+	tag=$$(git describe --tags --exact-match --match 'v[0-9]*')
+	notes=$$(git-cliff --current --strip all)
+	[[ "$$notes" == "## $$tag"$$'\n'* ]] || \
+		{ echo "Expected release notes for $$tag." >&2; exit 1; }
+	gh release create "$$tag" --verify-tag --draft --title "$$tag" \
+		--notes-file - CHANGELOG.md <<< "$$notes"

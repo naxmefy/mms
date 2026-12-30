@@ -1,0 +1,46 @@
+[changelog]
+header = "# Changelog\n\n"
+body = """
+## {{ version | default(value="Unreleased") }}
+{% for type, changes in commits | group_by(attribute="group") %}
+### {{ type }}
+{% for scope, entries in changes | group_by(attribute="scope") %}
+#### {{ scope }}
+
+{% for commit in entries -%}
+- {% if commit.breaking %}**Breaking** {% endif %}{{ commit.message }}\
+    {% for link in commit.links | unique(attribute="href") %}\
+        {% set reference = link.text ~ "\\b" %}\
+        {% if not commit.message is matching(reference) %}\
+            {{ " " }}[{{ link.text }}]({{ link.href }})\
+        {% endif %}\
+    {% endfor %}
+{% endfor -%}
+{% endfor -%}
+{% endfor %}
+
+"""
+trim = true
+postprocessors = [
+    { pattern = '\(#([1-9]\d*)\)', replace = '([#$1](https://github.com/naxmefy/mms/pull/$1))' },
+    { pattern = ' #([1-9]\d*)\b', replace = ' [#$1](https://github.com/naxmefy/mms/issues/$1)' },
+]
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+tag_pattern = '^v[0-9]+\.[0-9]+\.[0-9]+([-+].*)?$'
+use_branch_tags = true
+# Older commits sometimes start the body directly below the subject.
+commit_preprocessors = [
+    { pattern = '^([^\n]+)\n([^\n])', replace = "$1\n\n$2" },
+]
+commit_parsers = [
+    { message = '^(\w+)(\([^)]+\))?!?: ', group = '$1', default_scope = 'general' },
+    { message = '.*', group = 'other', default_scope = 'general' },
+]
+# Include references from commit bodies and trailers, e.g. "Closes #2".
+[[git.link_parsers]]
+pattern = '(?:^|\s)#([1-9]\d*)\b'
+text = '#$1'
+href = 'https://github.com/naxmefy/mms/issues/$1'
